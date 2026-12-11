@@ -1,0 +1,239 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "Wearer Medical & Watch Profile",
+      "description": "Stores the watch wearer's medical ID, sensor calibration, and collapse response settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "bloodType": {
+          "type": "string",
+          "enum": ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-", "Unknown"]
+        },
+        "allergies": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "conditions": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "medications": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "cprThresholdBpm": {
+          "type": "integer"
+        },
+        "fallSensitivity": {
+          "type": "string",
+          "enum": ["low", "medium", "high"]
+        },
+        "autoCallDelaySec": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "bloodType",
+        "allergies",
+        "conditions",
+        "medications",
+        "cprThresholdBpm",
+        "fallSensitivity",
+        "autoCallDelaySec",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmergencyContact": {
+      "title": "Emergency Contact",
+      "description": "Trusted family member or responder notified immediately when a collapse and pulse emergency occurs.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "relationship": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 25
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notifySms": {
+          "type": "boolean"
+        },
+        "notifyPush": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "relationship",
+        "phone",
+        "email",
+        "notifySms",
+        "notifyPush",
+        "priority",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmergencyIncident": {
+      "title": "Collapse & CPR Emergency Incident",
+      "description": "Recorded collapse event, pulse check telemetry, CPR compression log, and emergency contact dispatch status.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "wearerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["countdown", "pulse_check", "cpr_active", "resolved", "false_alarm"]
+        },
+        "triggerType": {
+          "type": "string",
+          "enum": ["sudden_collapse", "fall_detected", "manual_sos"]
+        },
+        "pulseBpm": {
+          "type": "integer"
+        },
+        "pulseStatus": {
+          "type": "string",
+          "enum": ["checking", "absent", "critical_low", "normal"]
+        },
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "locationLabel": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "cprStarted": {
+          "type": "boolean"
+        },
+        "compressionsCount": {
+          "type": "integer"
+        },
+        "medicalSummary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "notifiedEmails": {
+          "type": "array"
+        },
+        "acknowledgedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "wearerName",
+        "status",
+        "triggerType",
+        "pulseBpm",
+        "pulseStatus",
+        "latitude",
+        "longitude",
+        "locationLabel",
+        "cprStarted",
+        "compressionsCount",
+        "medicalSummary",
+        "notifiedEmails",
+        "acknowledgedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-isolated medical ID and watch calibration settings."
+    },
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": {
+        "$ref": "#/entities/EmergencyContact"
+      },
+      "description": "Emergency contacts subcollection owned by the watch wearer."
+    },
+    "/incidents/{incidentId}": {
+      "schema": {
+        "$ref": "#/entities/EmergencyIncident"
+      },
+      "description": "Collapse & CPR alert incidents accessible to the wearer and notified contacts."
+    }
+  }
+}

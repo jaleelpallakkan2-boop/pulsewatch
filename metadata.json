@@ -1,0 +1,6 @@
+{
+  "name": "PulseWatch — Watch Collapse & CPR Emergency Alert",
+  "description": "Installable smartwatch emergency app that detects sudden collapse, checks arterial pulse, alerts nearby bystanders with audible CPR guidance, and notifies emergency contacts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

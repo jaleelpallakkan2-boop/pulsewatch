@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'bloodType', 'allergies',
+        'conditions', 'medications', 'cprThresholdBpm', 'fallSensitivity',
+        'autoCallDelaySec', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'bloodType', 'allergies',
+        'conditions', 'medications', 'cprThresholdBpm', 'fallSensitivity',
+        'autoCallDelaySec', 'createdAt', 'updatedAt'
+      ]) &&
+      data.uid is string &&
+      isValidId(data.uid) &&
+      data.uid == request.auth.uid &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+      data.bloodType in ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'Unknown'] &&
+      data.allergies is string && data.allergies.size() <= 300 &&
+      data.conditions is string && data.conditions.size() <= 300 &&
+      data.medications is string && data.medications.size() <= 300 &&
+      data.cprThresholdBpm is int && data.cprThresholdBpm >= 30 && data.cprThresholdBpm <= 60 &&
+      data.fallSensitivity in ['low', 'medium', 'high'] &&
+      data.autoCallDelaySec is int && data.autoCallDelaySec >= 5 && data.autoCallDelaySec <= 30 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidContact(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'relationship', 'phone', 'email',
+        'notifySms', 'notifyPush', 'priority', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'name', 'relationship', 'phone', 'email',
+        'notifySms', 'notifyPush', 'priority', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId is string &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+      data.relationship is string && data.relationship.size() >= 1 && data.relationship.size() <= 40 &&
+      data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 25 &&
+      data.email is string && data.email.size() <= 120 &&
+      data.notifySms is bool &&
+      data.notifyPush is bool &&
+      data.priority is int && data.priority >= 1 && data.priority <= 10 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidIncident(data) {
+      return data.keys().hasAll([
+        'ownerId', 'wearerName', 'status', 'triggerType', 'pulseBpm',
+        'pulseStatus', 'latitude', 'longitude', 'locationLabel',
+        'cprStarted', 'compressionsCount', 'medicalSummary',
+        'notifiedEmails', 'acknowledgedBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'wearerName', 'status', 'triggerType', 'pulseBpm',
+        'pulseStatus', 'latitude', 'longitude', 'locationLabel',
+        'cprStarted', 'compressionsCount', 'medicalSummary',
+        'notifiedEmails', 'acknowledgedBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId is string &&
+      isValidId(data.ownerId) &&
+      data.wearerName is string && data.wearerName.size() >= 1 && data.wearerName.size() <= 80 &&
+      data.status in ['countdown', 'pulse_check', 'cpr_active', 'resolved', 'false_alarm'] &&
+      data.triggerType in ['sudden_collapse', 'fall_detected', 'manual_sos'] &&
+      data.pulseBpm is int && data.pulseBpm >= 0 && data.pulseBpm <= 240 &&
+      data.pulseStatus in ['checking', 'absent', 'critical_low', 'normal'] &&
+      data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+      data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+      data.locationLabel is string && data.locationLabel.size() <= 140 &&
+      data.cprStarted is bool &&
+      data.compressionsCount is int && data.compressionsCount >= 0 && data.compressionsCount <= 10000 &&
+      data.medicalSummary is string && data.medicalSummary.size() <= 400 &&
+      data.notifiedEmails is list && data.notifiedEmails.size() <= 5 &&
+      (data.notifiedEmails.size() == 0 || (data.notifiedEmails[0] is string && data.notifiedEmails[0].size() <= 120)) &&
+      data.acknowledgedBy is string && data.acknowledgedBy.size() <= 120 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'bloodType', 'allergies',
+          'conditions', 'medications', 'cprThresholdBpm',
+          'fallSensitivity', 'autoCallDelaySec', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /contacts/{contactId} {
+        allow get: if isValidId(userId) && isValidId(contactId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(contactId) && isOwner(userId) &&
+          isValidContact(incoming()) &&
+          incoming().ownerId == userId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(contactId) && isOwner(userId) &&
+          isValidContact(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'relationship', 'phone', 'email',
+            'notifySms', 'notifyPush', 'priority', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(contactId) && isOwner(userId);
+      }
+    }
+
+    match /incidents/{incidentId} {
+      allow get: if isValidId(incidentId) && isVerified() && (
+        existing().ownerId == request.auth.uid ||
+        (request.auth.token.email is string && request.auth.token.email in existing().notifiedEmails)
+      );
+      allow list: if isVerified() && (
+        resource.data.ownerId == request.auth.uid ||
+        (request.auth.token.email is string && request.auth.token.email in resource.data.notifiedEmails)
+      );
+      allow create: if isValidId(incidentId) && isVerified() &&
+        isValidIncident(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status in ['countdown', 'pulse_check', 'cpr_active'] &&
+        incoming().acknowledgedBy == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(incidentId) && isVerified() &&
+        isValidIncident(incoming()) &&
+        existing().status in ['countdown', 'pulse_check', 'cpr_active'] &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'pulseBpm', 'pulseStatus', 'cprStarted',
+              'compressionsCount', 'locationLabel', 'latitude',
+              'longitude', 'updatedAt'
+            ])
+          ) ||
+          (
+            request.auth.token.email is string &&
+            request.auth.token.email in existing().notifiedEmails &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'acknowledgedBy', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(incidentId) && isVerified() && existing().ownerId == request.auth.uid;
+    }
+  }
+}
